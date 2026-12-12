@@ -6,7 +6,7 @@ import UIKit
 /// UIKit is used instead of SwiftUI because a standalone SwiftUI tab bar
 /// can't exist without `TabView` owning the content.
 final class GlassTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDelegate {
-  private let container = UIView()
+  private let container = GlassContainerUIView()
   private let tabBar = UITabBar()
   private let channel: FlutterMethodChannel
   private var lastReportedSize: CGSize = .zero
@@ -24,10 +24,10 @@ final class GlassTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDele
 
     container.frame = frame
     container.backgroundColor = .clear
-    tabBar.frame = container.bounds
+    tabBar.frame = container.contentFrame
     tabBar.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     tabBar.delegate = self
-    container.addSubview(tabBar)
+    container.content.addSubview(tabBar)
 
     apply(params)
 
@@ -43,7 +43,7 @@ final class GlassTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDele
         }
         result(nil)
       case "snapshot":
-        result(self.container.glassSnapshot())
+        result(self.container.snapshot())
       default:
         result(FlutterMethodNotImplemented)
       }

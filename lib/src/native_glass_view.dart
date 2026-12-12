@@ -46,6 +46,10 @@ mixin NativeGlassViewMixin<T extends StatefulWidget> on State<T> {
   bool _capturingSnapshot = false;
   ui.Image? _snapshot;
 
+  /// How far [_snapshot] extends past each edge of the native view, to keep
+  /// the glass's shadow and press effect.
+  double _snapshotMargin = 0;
+
   /// Size measured natively, used when the widget has no explicit size.
   Size? intrinsicSize;
 
@@ -126,6 +130,7 @@ mixin NativeGlassViewMixin<T extends StatefulWidget> on State<T> {
     final snapshot = _snapshot;
     return Stack(
       fit: StackFit.expand,
+      clipBehavior: Clip.none,
       children: [
         // Offstage keeps the native view (and its state) alive while it's
         // hidden, it just isn't composited.
@@ -141,8 +146,14 @@ mixin NativeGlassViewMixin<T extends StatefulWidget> on State<T> {
           ),
         ),
         if (snapshot != null)
-          IgnorePointer(
-            child: RawImage(image: snapshot, fit: BoxFit.fill),
+          Positioned.fill(
+            left: -_snapshotMargin,
+            top: -_snapshotMargin,
+            right: -_snapshotMargin,
+            bottom: -_snapshotMargin,
+            child: IgnorePointer(
+              child: RawImage(image: snapshot, fit: BoxFit.fill),
+            ),
           ),
       ],
     );
@@ -203,7 +214,10 @@ mixin NativeGlassViewMixin<T extends StatefulWidget> on State<T> {
         image.dispose();
         return;
       }
-      setState(() => _snapshot = image);
+      setState(() {
+        _snapshot = image;
+        _snapshotMargin = (result['margin'] as num?)?.toDouble() ?? 0;
+      });
     } on PlatformException {
       // No snapshot: the native view simply stays live.
     } finally {

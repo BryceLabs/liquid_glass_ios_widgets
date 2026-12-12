@@ -94,24 +94,13 @@ struct GlassShape: Shape {
 // MARK: - Liquid Glass with graceful fallback
 
 extension View {
-  /// Applies a Liquid Glass effect on iOS 26+, a material on older systems.
-  @ViewBuilder
-  func liquidGlass(
-    variant: String?,
-    tint: Color?,
-    interactive: Bool,
-    in shape: GlassShape
-  ) -> some View {
-    if #available(iOS 26.0, *) {
-      let base: Glass = variant == "clear" ? .clear : .regular
-      glassEffect(base.tint(tint).interactive(interactive), in: shape)
-    } else {
-      background(
-        shape
-          .fill(variant == "clear" ? .ultraThinMaterial : .regularMaterial)
-          .overlay(shape.fill(tint ?? .clear).opacity(0.35))
-      )
-    }
+  /// A material that stands in for glass below iOS 26.
+  func glassMaterial(variant: String?, tint: Color?, in shape: GlassShape) -> some View {
+    background(
+      shape
+        .fill(variant == "clear" ? .ultraThinMaterial : .regularMaterial)
+        .overlay(shape.fill(tint ?? .clear).opacity(0.35))
+    )
   }
 
   /// `.glass` / `.glassProminent` on iOS 26+, `.bordered` / `.borderedProminent` below.
@@ -188,19 +177,45 @@ extension UIView {
   }
 }
 
-// MARK: - Snapshots
+// MARK: - Container and snapshots
 
-extension UIView {
+/// The root of every platform view.
+///
+/// Native views go into [content], which extends `margin` points past every
+/// edge of the container. Glass casts a shadow and swells while pressed, and
+/// a snapshot of the container itself would cut both off at its bounds.
+final class GlassContainerUIView: UIView {
+  let content = UIView()
+  private let margin: CGFloat = 32
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    content.frame = bounds.insetBy(dx: -margin, dy: -margin)
+    content.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    addSubview(content)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+
+  /// The bounds of the container in the coordinates of [content].
+  var contentFrame: CGRect {
+    CGRect(origin: CGPoint(x: margin, y: margin), size: bounds.size)
+  }
+
   /// Renders the view as it currently appears on screen, glass included, as
   /// premultiplied RGBA pixels for Dart's `decodeImageFromPixels`.
   ///
   /// Dart shows the snapshot in place of the platform view during route
   /// transitions. Raw pixels skip PNG encoding and decoding.
-  func glassSnapshot() -> [String: Any]? {
+  func snapshot() -> [String: Any]? {
     guard let window, bounds.width > 0, bounds.height > 0 else { return nil }
+    let area = content.bounds
     let scale = window.traitCollection.displayScale
-    let width = Int(ceil(bounds.width * scale))
-    let height = Int(ceil(bounds.height * scale))
+    let width = Int(ceil(area.width * scale))
+    let height = Int(ceil(area.height * scale))
     var pixels = Data(count: width * height * 4)
     let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
       guard
@@ -220,9 +235,14 @@ extension UIView {
       context.scaleBy(x: scale, y: -scale)
       UIGraphicsPushContext(context)
       defer { UIGraphicsPopContext() }
-      return drawHierarchy(in: bounds, afterScreenUpdates: false)
+      return content.drawHierarchy(in: area, afterScreenUpdates: false)
     }
     guard drawn else { return nil }
-    return ["width": width, "height": height, "pixels": FlutterStandardTypedData(bytes: pixels)]
+    return [
+      "width": width,
+      "height": height,
+      "margin": Double(margin),
+      "pixels": FlutterStandardTypedData(bytes: pixels),
+    ]
   }
 }

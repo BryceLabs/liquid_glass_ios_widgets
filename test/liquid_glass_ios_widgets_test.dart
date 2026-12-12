@@ -111,6 +111,7 @@ void main() {
               return {
                 'width': 1,
                 'height': 1,
+                'margin': 32.0,
                 'pixels': Uint8List.fromList([0, 0, 0, 255]),
               };
             },
@@ -142,6 +143,12 @@ void main() {
       await tester.pump();
       expect(calls, contains('snapshot'));
       expect(find.byType(RawImage, skipOffstage: false), findsOneWidget);
+      // The snapshot includes the glass's shadow around the native view.
+      final view = find.byType(UiKitView, skipOffstage: false);
+      expect(
+        tester.getSize(find.byType(RawImage, skipOffstage: false)),
+        tester.getSize(view) + const Offset(64, 64),
+      );
 
       navigator.currentState!.pop();
       await tester.pumpAndSettle();

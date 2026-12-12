@@ -6,7 +6,7 @@ import UIKit
 /// UIKit is used directly since the control needs no SwiftUI layout, which
 /// avoids a hosting controller per switch.
 final class GlassSwitchPlatformView: NSObject, FlutterPlatformView {
-  private let container = UIView()
+  private let container = GlassContainerUIView()
   private let toggle = UISwitch()
   private let channel: FlutterMethodChannel
 
@@ -21,7 +21,7 @@ final class GlassSwitchPlatformView: NSObject, FlutterPlatformView {
     container.backgroundColor = .clear
     toggle.translatesAutoresizingMaskIntoConstraints = false
     toggle.addTarget(self, action: #selector(valueChanged), for: .valueChanged)
-    container.addSubview(toggle)
+    container.content.addSubview(toggle)
     NSLayoutConstraint.activate([
       toggle.centerXAnchor.constraint(equalTo: container.centerXAnchor),
       toggle.centerYAnchor.constraint(equalTo: container.centerYAnchor),
@@ -41,7 +41,7 @@ final class GlassSwitchPlatformView: NSObject, FlutterPlatformView {
         }
         result(nil)
       case "snapshot":
-        result(self.container.glassSnapshot())
+        result(self.container.snapshot())
       default:
         result(FlutterMethodNotImplemented)
       }

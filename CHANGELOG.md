@@ -1,3 +1,12 @@
+## 0.6.1
+
+- Fixed `LiquidGlassContainer` with `onTap` not showing the native press
+  effect. On iOS 26 the container is now a UIKit `UIGlassEffect`.
+- Fixed the first glass button of the app turning into a rounded square while
+  pressed, whatever its shape.
+- Route transition snapshots keep the shadow and the press effect. Glass that
+  closed its own page (e.g. a back button) used to turn into a square.
+
 ## 0.6.0
 
 - Migrated to Flutter 3.44: requires Flutter 3.44+ and Dart 3.12+.

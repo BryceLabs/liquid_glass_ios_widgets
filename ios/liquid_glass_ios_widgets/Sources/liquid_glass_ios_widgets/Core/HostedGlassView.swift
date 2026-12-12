@@ -17,6 +17,13 @@ final class GlassEventEmitter {
 /// the whole state rather than patching it.
 protocol GlassViewModel: ObservableObject {
   func update(with params: [String: Any])
+
+  /// Whether Dart needs the natural size of the content.
+  var reportsIntrinsicSize: Bool { get }
+}
+
+extension GlassViewModel {
+  var reportsIntrinsicSize: Bool { true }
 }
 
 /// A Flutter platform view that hosts a SwiftUI view inside a transparent
@@ -27,8 +34,9 @@ protocol GlassViewModel: ObservableObject {
 /// - iOS -> Dart: component events plus `intrinsicSize({width, height})`,
 ///   which lets Dart size widgets that don't have an explicit size.
 final class HostedGlassView<Model: GlassViewModel, Content: View>: NSObject, FlutterPlatformView {
-  private let container = UIView()
+  private let container = GlassContainerUIView()
   private let hosting: UIHostingController<GlassAppearanceRoot<Content>>
+  private let content: Content
   private let appearance = GlassAppearance()
   private let channel: FlutterMethodChannel
   private let model: Model
@@ -49,22 +57,22 @@ final class HostedGlassView<Model: GlassViewModel, Content: View>: NSObject, Flu
       binaryMessenger: messenger
     )
     emitter.channel = channel
+    self.content = content(model, emitter)
     hosting = UIHostingController(
-      rootView: GlassAppearanceRoot(appearance: appearance, content: content(model, emitter))
+      rootView: GlassAppearanceRoot(appearance: appearance, content: self.content)
     )
     super.init()
 
     container.frame = frame
     container.backgroundColor = .clear
-    container.clipsToBounds = false
 
     hosting.view.backgroundColor = .clear
-    hosting.view.frame = container.bounds
+    hosting.view.frame = container.contentFrame
     hosting.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     if #available(iOS 16.4, *) {
       hosting.safeAreaRegions = []
     }
-    container.addSubview(hosting.view)
+    container.content.addSubview(hosting.view)
     applyInterfaceStyle(params)
 
     channel.setMethodCallHandler { [weak self] call, result in
@@ -81,7 +89,7 @@ final class HostedGlassView<Model: GlassViewModel, Content: View>: NSObject, Flu
         }
         result(nil)
       case "snapshot":
-        result(self.container.glassSnapshot())
+        result(self.container.snapshot())
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -116,8 +124,18 @@ final class HostedGlassView<Model: GlassViewModel, Content: View>: NSObject, Flu
     }
   }
 
+  /// Measures a throwaway copy of the content. Measuring the view on screen
+  /// lays its glass out at the proposed size, after which the first glass of
+  /// the app turns into a rounded square while pressed, whatever its shape.
   private func reportIntrinsicSize() {
-    let fitting = hosting.sizeThatFits(in: CGSize(width: 10_000, height: 10_000))
+    guard model.reportsIntrinsicSize else { return }
+    let measuring = UIHostingController(
+      rootView: GlassAppearanceRoot(appearance: appearance, content: content)
+    )
+    if #available(iOS 16.4, *) {
+      measuring.safeAreaRegions = []
+    }
+    let fitting = measuring.sizeThatFits(in: CGSize(width: 10_000, height: 10_000))
     let size = CGSize(width: ceil(fitting.width), height: ceil(fitting.height))
     guard size.width > 0, size.height > 0, size != lastReportedSize else { return }
     lastReportedSize = size

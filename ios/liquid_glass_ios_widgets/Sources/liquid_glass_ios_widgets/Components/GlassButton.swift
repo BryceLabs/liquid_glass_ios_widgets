@@ -33,6 +33,8 @@ final class GlassButtonModel: GlassViewModel {
     expandHeight = params.bool("expandHeight") ?? false
   }
 
+  var reportsIntrinsicSize: Bool { !(expandWidth && expandHeight) }
+
   var borderShape: ButtonBorderShape {
     switch shape {
     case "circle":

@@ -12,7 +12,7 @@ glass thumb on sliders and switches, the press shimmer, and the floating tab bar
 | `LiquidGlassSwitch` | `UISwitch` |
 | `LiquidGlassSlider` | SwiftUI `Slider` |
 | `LiquidGlassSegmentedControl` | SwiftUI `Picker` + `.pickerStyle(.segmented)` |
-| `LiquidGlassContainer` | SwiftUI `.glassEffect(_:in:)`, with a Flutter child on top |
+| `LiquidGlassContainer` | UIKit `UIGlassEffect`, with a Flutter child on top |
 | `LiquidGlassTabBar` | `UITabBar` |
 
 ## Requirements
