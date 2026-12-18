@@ -1,7 +1,29 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_ios_widgets/liquid_glass_ios_widgets.dart';
+
+const _svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 12">'
+    '<rect width="24" height="12"/></svg>';
+
+/// Serves [_svg] for every asset except those named `missing`.
+class _SvgBundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) async {
+    if (key.contains('missing')) throw FlutterError('No asset $key');
+    return ByteData.sublistView(Uint8List.fromList(_svg.codeUnits));
+  }
+}
+
+/// Lets SVG icons load, which needs real async work.
+Future<void> _loadSvgs(WidgetTester tester) async {
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 200)),
+  );
+  await tester.pump();
+}
 
 final _iOS = TargetPlatformVariant.only(TargetPlatform.iOS);
 final _android = TargetPlatformVariant.only(TargetPlatform.android);
@@ -184,6 +206,131 @@ void main() {
       expect(items[1]['selectedAssetImage'], 'assets/heart_fill.png');
       expect(items[1]['tintAssetImage'], isFalse);
     }, variant: _iOS);
+
+    testWidgets('SVG icons are sent as images of the right size', (
+      tester,
+    ) async {
+      final bundle = _SvgBundle();
+      await tester.pumpWidget(
+        DefaultAssetBundle(
+          bundle: bundle,
+          child: _wrap(
+            LiquidGlassButton.icon(
+              assetImage: 'assets/plus.svg',
+              iconSize: 20,
+              onPressed: () {},
+            ),
+          ),
+        ),
+      );
+      // The native view waits for its icon, at its final size.
+      expect(find.byType(UiKitView), findsNothing);
+      expect(
+        tester.getSize(find.byType(LiquidGlassButton)),
+        const Size(48, 48),
+      );
+
+      await _loadSvgs(tester);
+      final params = _nativeParams(tester);
+      expect(params['assetImage'], 'assets/plus.svg');
+      expect(params['assetIconSize'], 20);
+      final png = (params['svgIcons']! as Map)['assets/plus.svg'] as Uint8List;
+      final image = (await tester.runAsync(() => decodeImageFromList(png)))!;
+      final pixels = (20 * tester.view.devicePixelRatio).round();
+      expect((image.width, image.height), (pixels, pixels ~/ 2));
+    }, variant: _iOS);
+
+    testWidgets('a precached SVG icon shows immediately', (tester) async {
+      final bundle = _SvgBundle();
+      Widget app(Widget child) =>
+          DefaultAssetBundle(bundle: bundle, child: _wrap(child));
+
+      await tester.pumpWidget(app(const SizedBox()));
+      final context = tester.element(find.byType(Center));
+      await tester.runAsync(
+        () => LiquidGlass.precacheSvgIcons(context, [
+          'assets/list.svg',
+          'assets/photo.png',
+        ], size: 18),
+      );
+      await tester.pumpWidget(
+        app(
+          LiquidGlassSegmentedControl(
+            selectedIndex: 0,
+            onChanged: (_) {},
+            segments: const [
+              LiquidGlassSegment(assetImage: 'assets/list.svg'),
+              LiquidGlassSegment(assetImage: 'assets/photo.png'),
+            ],
+          ),
+        ),
+      );
+
+      final icons = _nativeParams(tester)['svgIcons']! as Map;
+      expect(icons.keys, ['assets/list.svg']);
+    }, variant: _iOS);
+
+    testWidgets('a new SVG icon is sent to the existing native view', (
+      tester,
+    ) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final updates = <Map<Object?, Object?>>[];
+      messenger.setMockMethodCallHandler(SystemChannels.platform_views, (
+        call,
+      ) async {
+        if (call.method == 'create') {
+          final id = (call.arguments as Map)['id'] as int;
+          messenger.setMockMethodCallHandler(
+            MethodChannel('liquid_glass_ios_widgets/view_$id'),
+            (call) async {
+              if (call.method == 'update') updates.add(call.arguments as Map);
+              return null;
+            },
+          );
+        }
+        return null;
+      });
+      final bundle = _SvgBundle();
+      Widget app(String? asset) => DefaultAssetBundle(
+        bundle: bundle,
+        child: _wrap(
+          LiquidGlassButton(label: 'Go', assetImage: asset, onPressed: () {}),
+        ),
+      );
+
+      await tester.pumpWidget(app(null));
+      await tester.pumpAndSettle();
+      updates.clear();
+      await tester.pumpWidget(app('assets/new.svg'));
+      // Not sent without its icon, and the native view stays.
+      expect(updates, isEmpty);
+      expect(find.byType(UiKitView), findsOneWidget);
+
+      await _loadSvgs(tester);
+      expect(updates, hasLength(1));
+      expect(updates.single['svgIcons'], contains('assets/new.svg'));
+    }, variant: _iOS);
+
+    testWidgets('an SVG that fails to load is reported', (tester) async {
+      await tester.pumpWidget(
+        DefaultAssetBundle(
+          bundle: _SvgBundle(),
+          child: _wrap(
+            LiquidGlassButton(
+              label: 'Go',
+              assetImage: 'assets/missing.svg',
+              onPressed: () {},
+            ),
+          ),
+        ),
+      );
+      await _loadSvgs(tester);
+
+      expect(tester.takeException(), isA<FlutterError>());
+      // The button still shows, with its label only.
+      expect(find.byType(UiKitView), findsOneWidget);
+      expect(_nativeParams(tester).containsKey('svgIcons'), isFalse);
+    }, variant: _iOS);
   });
 
   test('a tab item needs an icon', () {
@@ -210,6 +357,49 @@ void main() {
       expect(find.byType(UiKitView), findsNothing);
       expect(find.byType(CupertinoSwitch), findsOneWidget);
       expect(find.byType(CupertinoButton), findsOneWidget);
+    }, variant: _android);
+
+    testWidgets('fallbacks show SVG icons', (tester) async {
+      await tester.pumpWidget(
+        DefaultAssetBundle(
+          bundle: _SvgBundle(),
+          child: _wrap(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                LiquidGlassButton(
+                  label: 'Go',
+                  assetImage: 'assets/go.svg',
+                  onPressed: () {},
+                ),
+                LiquidGlassSegmentedControl(
+                  selectedIndex: 0,
+                  onChanged: (_) {},
+                  segments: const [
+                    LiquidGlassSegment(assetImage: 'assets/list.svg'),
+                    LiquidGlassSegment(label: 'Map'),
+                  ],
+                ),
+                LiquidGlassTabBar(
+                  currentIndex: 0,
+                  onTap: (_) {},
+                  items: const [
+                    LiquidGlassTabItem(
+                      label: 'Home',
+                      assetImage: 'assets/home.svg',
+                    ),
+                    LiquidGlassTabItem(label: 'Map', systemImage: 'map'),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await _loadSvgs(tester);
+
+      expect(find.byType(SvgPicture), findsNWidgets(3));
+      expect(tester.takeException(), isNull);
     }, variant: _android);
 
     testWidgets('isSupported is false', (tester) async {

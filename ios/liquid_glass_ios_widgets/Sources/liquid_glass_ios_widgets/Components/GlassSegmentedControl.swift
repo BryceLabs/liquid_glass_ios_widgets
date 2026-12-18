@@ -4,6 +4,8 @@ final class GlassSegmentedControlModel: GlassViewModel {
   struct Segment {
     let label: String?
     let systemImage: String?
+    /// Image from the Flutter assets; wins over `systemImage`.
+    let assetImage: UIImage?
   }
 
   @Published var segments: [Segment] = []
@@ -17,8 +19,15 @@ final class GlassSegmentedControlModel: GlassViewModel {
   }
 
   func update(with params: [String: Any]) {
-    segments = params.maps("segments").map {
-      Segment(label: $0.string("label"), systemImage: $0.string("systemImage"))
+    let icons = GlassIconAssets(params: params)
+    segments = params.maps("segments").map { segment in
+      Segment(
+        label: segment.string("label"),
+        systemImage: segment.string("systemImage"),
+        assetImage: segment.string("assetImage").flatMap {
+          icons.image(named: $0, tinted: segment.bool("tintAssetImage") ?? true)
+        }
+      )
     }
     selectedIndex = params.int("selectedIndex") ?? 0
     tint = params.color("tint")
@@ -63,7 +72,9 @@ struct GlassSegmentedControlView: View {
 
   @ViewBuilder
   private func segment(_ segment: GlassSegmentedControlModel.Segment) -> some View {
-    if let symbol = segment.systemImage {
+    if let image = segment.assetImage {
+      Image(uiImage: image)
+    } else if let symbol = segment.systemImage {
       Image(systemName: symbol)
     } else {
       Text(segment.label ?? "")

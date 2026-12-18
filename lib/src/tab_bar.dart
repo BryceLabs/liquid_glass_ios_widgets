@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import 'asset_icon.dart';
 import 'native_glass_view.dart';
 import 'types.dart';
 
@@ -34,9 +35,9 @@ class LiquidGlassTabItem {
   /// `'assets/icons/home.png'`, as listed under `flutter: assets:` in
   /// `pubspec.yaml`. Package assets use `'packages/<package>/<path>'`.
   ///
-  /// PNG, JPEG, HEIC and WebP work; SVG doesn't. Resolution variants in
-  /// `2.0x/` and `3.0x/` folders next to the file are picked up like in
-  /// Flutter. The image is scaled to fit the tab icon size
+  /// SVG, PNG, JPEG, HEIC and WebP work. For the bitmap formats, resolution
+  /// variants in `2.0x/` and `3.0x/` folders next to the file are picked up
+  /// like in Flutter; SVG is always sharp. The image is scaled to fit the tab icon size
   /// ([LiquidGlassTabBar.iconSize], or 25 points).
   final String? assetImage;
 
@@ -99,6 +100,9 @@ class LiquidGlassTabBar extends StatefulWidget {
 
 class _LiquidGlassTabBarState extends State<LiquidGlassTabBar>
     with NativeGlassViewMixin {
+  /// Apple's recommended size for custom tab bar icons.
+  static const _defaultAssetIconSize = 25.0;
+
   @override
   String get viewType => 'tab_bar';
 
@@ -109,7 +113,19 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar>
     'tint': widget.activeColor?.toARGB32(),
     'unselectedTint': widget.inactiveColor?.toARGB32(),
     'iconSize': widget.iconSize,
+    'assetIconSize': assetIconSize,
   };
+
+  @override
+  Iterable<String> get iconAssets => [
+    for (final item in widget.items) ...[
+      ?item.assetImage,
+      ?item.selectedAssetImage,
+    ],
+  ];
+
+  @override
+  double get assetIconSize => widget.iconSize ?? _defaultAssetIconSize;
 
   @override
   void handleEvent(String method, Object? arguments) {
@@ -158,9 +174,6 @@ class _LiquidGlassTabBarState extends State<LiquidGlassTabBar>
     double size,
   ) {
     if (asset == null) return const Icon(CupertinoIcons.circle);
-    final image = AssetImage(asset);
-    return item.tintAssetImage
-        ? ImageIcon(image, size: size)
-        : Image(image: image, width: size, height: size);
+    return AssetIcon(asset, size: size, tinted: item.tintAssetImage);
   }
 }

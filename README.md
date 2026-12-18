@@ -117,26 +117,44 @@ A tab's icon animates when it's selected. The default is a bounce; set
 `selectedEffect` to `wiggle`, `rotate`, `scale`, `pulse`, `breathe` or `none`
 for each item.
 
-#### Custom icons from your assets
+### Custom icons: SVG and images from your assets
 
-Instead of an SF Symbol, a tab can show an image from your Flutter assets:
+Instead of an SF Symbol, tabs, buttons and segments can show an SVG or an image
+from your Flutter assets:
 
 ```dart
 LiquidGlassTabItem(
   label: 'Favorites',
-  assetImage: 'assets/icons/heart.png',
-  selectedAssetImage: 'assets/icons/heart_fill.png', // optional
+  assetImage: 'assets/icons/heart.svg',
+  selectedAssetImage: 'assets/icons/heart_fill.svg', // optional
 ),
+
+LiquidGlassButton.icon(
+  assetImage: 'assets/icons/plus.svg',
+  onPressed: () {},
+),
+
+LiquidGlassSegment(assetImage: 'assets/icons/list.svg'),
 ```
 
 - List the files under `flutter: assets:` in `pubspec.yaml`, as for any
-  Flutter asset. Add `2.0x/` and `3.0x/` variants next to the file so the
-  icon stays sharp.
-- PNG, JPEG, HEIC and WebP work. SVG doesn't.
-- The image is scaled to fit `iconSize` (25 points by default).
+  Flutter asset.
+- SVG, PNG, JPEG, HEIC and WebP work. For the bitmap formats, add `2.0x/` and
+  `3.0x/` variants next to the file so the icon stays sharp; SVG doesn't need
+  them.
+- SVG files are drawn with [`flutter_svg`](https://pub.dev/packages/flutter_svg),
+  so its limitations apply.
+- The image is scaled to fit `iconSize`. The default is 25 points in a tab bar
+  and 16 to 22 in a button, depending on its `size`. Segments always use 18.
 - By default only the image's alpha channel is used, and it's drawn in the
-  tab bar's `activeColor` / `inactiveColor`, like an SF Symbol. Set
-  `tintAssetImage: false` to keep a multicolored image's own colors.
+  component's own colors, like an SF Symbol. Set `tintAssetImage: false` to keep
+  a multicolored image's own colors.
+- A widget appears once its SVG icons are loaded, usually within a few
+  milliseconds. To load them ahead of time, call
+  `LiquidGlass.precacheSvgIcons(context, ['assets/icons/plus.svg'], size: 20)`
+  with the size they're shown at.
+
+`LiquidGlassContainer` takes any Flutter child, so use `SvgPicture` there.
 
 ### Checking for Liquid Glass support
 
@@ -204,7 +222,8 @@ light/dark switch (`ThemeMode`) applies to the native components too.
   separate Flutter widgets.
 - The glass refracts content Flutter draws *behind* the platform view. Content
   drawn *on top* of it (e.g. `LiquidGlassContainer.child`) is not refracted.
-- Icons are SF Symbols names (`'heart.fill'`), not Flutter `IconData`.
+- Icons are SF Symbols names (`'heart.fill'`) or asset files, not Flutter
+  `IconData`.
 
 ## Example
 

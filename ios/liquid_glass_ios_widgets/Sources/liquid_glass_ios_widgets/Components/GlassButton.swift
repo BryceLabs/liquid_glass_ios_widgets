@@ -3,6 +3,8 @@ import SwiftUI
 final class GlassButtonModel: GlassViewModel {
   @Published var label: String?
   @Published var systemImage: String?
+  /// Image from the Flutter assets; wins over `systemImage`.
+  @Published var assetImage: UIImage?
   @Published var prominent = false
   @Published var tint: Color?
   @Published var foregroundColor: Color?
@@ -21,6 +23,9 @@ final class GlassButtonModel: GlassViewModel {
   func update(with params: [String: Any]) {
     label = params.string("label")
     systemImage = params.string("systemImage")
+    assetImage = params.string("assetImage").flatMap {
+      GlassIconAssets(params: params).image(named: $0, tinted: params.bool("tintAssetImage") ?? true)
+    }
     prominent = params.string("style") == "prominent"
     tint = params.color("tint")
     foregroundColor = params.color("foregroundColor")
@@ -75,28 +80,32 @@ struct GlassButtonView: View {
 
   @ViewBuilder
   private var label: some View {
-    switch (model.label, model.systemImage) {
-    case let (title?, symbol?):
-      Label {
+    let hasIcon = model.assetImage != nil || model.systemImage != nil
+    if let title = model.label {
+      if hasIcon {
+        Label {
+          Text(title)
+        } icon: {
+          icon
+        }
+      } else {
         Text(title)
-      } icon: {
-        icon(symbol)
       }
-    case let (nil, symbol?):
-      icon(symbol)
-    case let (title?, nil):
-      Text(title)
-    default:
-      EmptyView()
+    } else if hasIcon {
+      icon
     }
   }
 
   @ViewBuilder
-  private func icon(_ name: String) -> some View {
-    if let size = model.iconSize {
-      Image(systemName: name).font(.system(size: size))
-    } else {
-      Image(systemName: name)
+  private var icon: some View {
+    if let image = model.assetImage {
+      Image(uiImage: image)
+    } else if let name = model.systemImage {
+      if let size = model.iconSize {
+        Image(systemName: name).font(.system(size: size))
+      } else {
+        Image(systemName: name)
+      }
     }
   }
 }

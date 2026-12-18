@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import 'asset_icon.dart';
 import 'native_glass_view.dart';
 import 'types.dart';
 
@@ -9,13 +10,17 @@ import 'types.dart';
 /// Give an explicit size (e.g. `width: double.infinity` inside a bounded
 /// parent) to stretch the glass.
 ///
-/// Icons are SF Symbols names, e.g. `'heart.fill'`.
+/// The icon is either an SF Symbol ([systemImage], e.g. `'heart.fill'`) or an
+/// image from the app's Flutter assets ([assetImage]). When both are given,
+/// the asset wins.
 class LiquidGlassButton extends StatefulWidget {
   const LiquidGlassButton({
     super.key,
     required this.onPressed,
     this.label,
     this.systemImage,
+    this.assetImage,
+    this.tintAssetImage = true,
     this.style = LiquidGlassButtonStyle.glass,
     this.tint,
     this.foregroundColor,
@@ -24,20 +29,29 @@ class LiquidGlassButton extends StatefulWidget {
     this.iconSize,
     this.width,
     this.height,
-  }) : assert(label != null || systemImage != null);
+  }) : assert(
+         label != null || systemImage != null || assetImage != null,
+         'Give the button a label or an icon.',
+       );
 
   /// A circular, icon-only glass button.
   const LiquidGlassButton.icon({
     super.key,
     required this.onPressed,
-    required String this.systemImage,
+    this.systemImage,
+    this.assetImage,
+    this.tintAssetImage = true,
     this.style = LiquidGlassButtonStyle.glass,
     this.tint,
     this.foregroundColor,
     this.size = LiquidGlassControlSize.regular,
     this.iconSize,
     double dimension = 48,
-  }) : label = null,
+  }) : assert(
+         systemImage != null || assetImage != null,
+         'Give the button an icon: systemImage or assetImage.',
+       ),
+       label = null,
        shape = const LiquidGlassShape.circle(),
        width = dimension,
        height = dimension;
@@ -50,6 +64,18 @@ class LiquidGlassButton extends StatefulWidget {
   /// SF Symbols name shown before (or instead of) [label].
   final String? systemImage;
 
+  /// Path of an image in the app's Flutter assets, e.g.
+  /// `'assets/icons/plus.svg'`, shown instead of [systemImage].
+  ///
+  /// SVG, PNG, JPEG, HEIC and WebP work. The image is scaled to fit
+  /// [iconSize].
+  final String? assetImage;
+
+  /// Whether the asset image is drawn as a template in the button's
+  /// foreground color, using only its alpha channel. Set to false to keep a
+  /// multicolored image's own colors.
+  final bool tintAssetImage;
+
   final LiquidGlassButtonStyle style;
 
   /// Glass tint. For [LiquidGlassButtonStyle.prominent] it's the fill color.
@@ -60,6 +86,9 @@ class LiquidGlassButton extends StatefulWidget {
 
   final LiquidGlassShape shape;
   final LiquidGlassControlSize size;
+
+  /// Point size of the SF Symbol, or the size the asset image is scaled to
+  /// fit; null picks one that matches [size].
   final double? iconSize;
   final double? width;
   final double? height;
@@ -77,6 +106,9 @@ class _LiquidGlassButtonState extends State<LiquidGlassButton>
   Map<String, Object?> get creationParams => {
     'label': widget.label,
     'systemImage': widget.systemImage,
+    'assetImage': widget.assetImage,
+    'tintAssetImage': widget.tintAssetImage,
+    'assetIconSize': assetIconSize,
     'style': widget.style.name,
     'tint': widget.tint?.toARGB32(),
     'foregroundColor': widget.foregroundColor?.toARGB32(),
@@ -88,6 +120,18 @@ class _LiquidGlassButtonState extends State<LiquidGlassButton>
     'expandWidth': widget.width != null,
     'expandHeight': widget.height != null,
   };
+
+  @override
+  Iterable<String> get iconAssets => [?widget.assetImage];
+
+  @override
+  double get assetIconSize =>
+      widget.iconSize ??
+      switch (widget.size) {
+        LiquidGlassControlSize.mini || LiquidGlassControlSize.small => 16,
+        LiquidGlassControlSize.regular => 20,
+        LiquidGlassControlSize.large || LiquidGlassControlSize.extraLarge => 22,
+      };
 
   @override
   void handleEvent(String method, Object? arguments) {
@@ -103,7 +147,8 @@ class _LiquidGlassButtonState extends State<LiquidGlassButton>
       LiquidGlassControlSize.extraLarge => 56.0,
     };
     final text = (widget.label?.length ?? 0) * 9.0;
-    final icon = widget.systemImage != null ? 24.0 : 0.0;
+    final hasIcon = widget.systemImage != null || widget.assetImage != null;
+    final icon = hasIcon ? 24.0 : 0.0;
     return Size(text + icon + 32, height);
   }
 
@@ -120,9 +165,24 @@ class _LiquidGlassButtonState extends State<LiquidGlassButton>
   }
 
   Widget _fallback() {
-    final child = widget.label != null
-        ? Text(widget.label!)
-        : const Icon(CupertinoIcons.circle);
+    final label = widget.label;
+    // Off iOS there are no SF Symbols, so only asset icons are shown.
+    final icon = switch (widget.assetImage) {
+      final asset? => AssetIcon(
+        asset,
+        size: assetIconSize,
+        tinted: widget.tintAssetImage,
+      ),
+      null => null,
+    };
+    final child = switch ((icon, label)) {
+      (final icon?, final label?) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [icon, const SizedBox(width: 8), Text(label)],
+      ),
+      (null, final label?) => Text(label),
+      (final icon, null) => icon ?? const Icon(CupertinoIcons.circle),
+    };
     return SizedBox(
       width: widget.width,
       height: widget.height,

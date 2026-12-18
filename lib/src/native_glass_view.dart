@@ -9,6 +9,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'asset_icon.dart';
+
 const _paramsEquality = DeepCollectionEquality();
 
 /// Whether native Liquid Glass platform views can be shown on this platform.
@@ -50,6 +52,20 @@ mixin NativeGlassViewMixin<T extends StatefulWidget> on State<T> {
   /// the glass's shadow and press effect.
   double _snapshotMargin = 0;
 
+  late AssetBundle _bundle;
+  double _pixelRatio = 1;
+
+  /// PNG versions of the SVG files in [iconAssets], by asset name; null while
+  /// they're loading.
+  Map<String, Uint8List>? _svgIcons;
+
+  /// Whether the native view has been put in the tree. It isn't until its SVG
+  /// icons are loaded, so it never shows up without them.
+  bool _nativeViewShown = false;
+
+  /// Whether a forced sync is waiting for SVG icons.
+  bool _forceNextSync = false;
+
   /// Size measured natively, used when the widget has no explicit size.
   Size? intrinsicSize;
 
@@ -61,6 +77,13 @@ mixin NativeGlassViewMixin<T extends StatefulWidget> on State<T> {
   /// Complete parameter map describing the native view.
   Map<String, Object?> get creationParams;
 
+  /// Flutter assets shown as icons. SVG files among them are drawn by Flutter
+  /// and sent to the native view as images.
+  Iterable<String> get iconAssets => const [];
+
+  /// The size, in points, that [iconAssets] are scaled to fit.
+  double get assetIconSize => 0;
+
   /// Called for every event sent by the native view.
   void handleEvent(String method, Object? arguments) {}
 
@@ -71,8 +94,15 @@ mixin NativeGlassViewMixin<T extends StatefulWidget> on State<T> {
   void syncNativeView({bool force = false}) {
     final channel = _channel;
     if (channel == null) return;
+    if (_svgIcons == null) {
+      // Sent by [_updateSvgIcons] once the icons are loaded.
+      _forceNextSync |= force;
+      return;
+    }
     final params = _nativeParams;
-    if (!force && _paramsEquality.equals(params, _sentParams)) return;
+    final forced = force || _forceNextSync;
+    _forceNextSync = false;
+    if (!forced && _paramsEquality.equals(params, _sentParams)) return;
     _sentParams = params;
     channel.invokeMethod<void>('update', params);
   }
@@ -88,7 +118,36 @@ mixin NativeGlassViewMixin<T extends StatefulWidget> on State<T> {
   Map<String, Object?> get _nativeParams => {
     ...creationParams,
     'brightness': _brightness?.name,
+    if (_svgIcons case final icons? when icons.isNotEmpty) 'svgIcons': icons,
   };
+
+  /// Looks up the SVG icons, loading the missing ones.
+  void _updateSvgIcons() {
+    Map<String, Uint8List>? lookup() => SvgIconCache.lookup(
+      iconAssets,
+      size: assetIconSize,
+      pixelRatio: _pixelRatio,
+      bundle: _bundle,
+    );
+
+    _svgIcons = lookup();
+    if (_svgIcons != null) return;
+    unawaited(
+      SvgIconCache.load(
+        iconAssets,
+        size: assetIconSize,
+        pixelRatio: _pixelRatio,
+        bundle: _bundle,
+      ).then((_) {
+        if (!mounted || _svgIcons != null) return;
+        final icons = lookup();
+        // Null if the icons changed meanwhile; that has its own load.
+        if (icons == null) return;
+        setState(() => _svgIcons = icons);
+        syncNativeView();
+      }),
+    );
+  }
 
   @override
   void initState() {
@@ -101,6 +160,9 @@ mixin NativeGlassViewMixin<T extends StatefulWidget> on State<T> {
     super.didChangeDependencies();
     // Also registers a dependency, so theme changes call this again.
     _brightness = CupertinoTheme.brightnessOf(context);
+    _bundle = DefaultAssetBundle.of(context);
+    _pixelRatio = View.of(context).devicePixelRatio;
+    _updateSvgIcons();
     // Likewise for the route becoming (or ceasing to be) the current one.
     _watchRoute(ModalRoute.of(context));
     _updateFrozen();
@@ -110,6 +172,7 @@ mixin NativeGlassViewMixin<T extends StatefulWidget> on State<T> {
   @override
   void didUpdateWidget(covariant T oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _updateSvgIcons();
     syncNativeView();
   }
 
@@ -126,6 +189,8 @@ mixin NativeGlassViewMixin<T extends StatefulWidget> on State<T> {
     PlatformViewHitTestBehavior hitTestBehavior =
         PlatformViewHitTestBehavior.opaque,
   }) {
+    if (!_nativeViewShown && _svgIcons == null) return const SizedBox.expand();
+    _nativeViewShown = true;
     final params = _nativeParams;
     final snapshot = _snapshot;
     return Stack(

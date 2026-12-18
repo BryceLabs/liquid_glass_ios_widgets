@@ -61,6 +61,7 @@ final class GlassTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDele
   private func apply(_ params: [String: Any]) {
     tabBar.applyInterfaceStyle(from: params)
     let iconSize = params.double("iconSize").map { CGFloat($0) }
+    let icons = GlassIconAssets(params: params)
     let itemParams = params.maps("items")
     selectedEffects = itemParams.map { $0.string("selectedEffect") ?? "bounce" }
 
@@ -69,14 +70,14 @@ final class GlassTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDele
     // number of items rebuilds them.
     if let current = tabBar.items, current.count == itemParams.count {
       for (index, (tabItem, item)) in zip(current, itemParams).enumerated() {
-        configure(tabItem, at: index, with: item, iconSize: iconSize)
+        configure(tabItem, at: index, with: item, iconSize: iconSize, icons: icons)
       }
     } else {
       imageKeys = Array(repeating: "", count: itemParams.count)
       let items = itemParams.enumerated().map { index, item -> UITabBarItem in
         let tabItem = UITabBarItem()
         tabItem.tag = index
-        configure(tabItem, at: index, with: item, iconSize: iconSize)
+        configure(tabItem, at: index, with: item, iconSize: iconSize, icons: icons)
         return tabItem
       }
       tabBar.setItems(items, animated: false)
@@ -101,7 +102,13 @@ final class GlassTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDele
   }
 
   /// Sets only the properties that changed, so an unchanged item is left alone.
-  private func configure(_ tabItem: UITabBarItem, at index: Int, with item: [String: Any], iconSize: CGFloat?) {
+  private func configure(
+    _ tabItem: UITabBarItem,
+    at index: Int,
+    with item: [String: Any],
+    iconSize: CGFloat?,
+    icons: GlassIconAssets
+  ) {
     let asset = item.string("assetImage")
     let selectedAsset = item.string("selectedAssetImage") ?? asset
     let tintAsset = item.bool("tintAssetImage") ?? true
@@ -114,9 +121,7 @@ final class GlassTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDele
     guard imageKeys[index] != key else { return configureText(tabItem, with: item) }
 
     if let asset {
-      let load = { (name: String) in
-        TabIconAsset.image(named: name, pointSize: iconSize ?? TabIconAsset.defaultPointSize, tinted: tintAsset)
-      }
+      let load = { (name: String) in icons.image(named: name, tinted: tintAsset) }
       tabItem.image = load(asset)
       tabItem.selectedImage = selectedAsset.flatMap(load) ?? tabItem.image
     } else {
@@ -165,53 +170,6 @@ final class GlassTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDele
     where imageView.image != nil && (imageView.image === item.image || imageView.image === item.selectedImage) {
       imageView.layer.add(animation, forKey: "liquidGlassTabIconEffect")
     }
-  }
-}
-
-/// Loads tab icons from the app's Flutter assets.
-enum TabIconAsset {
-  /// Apple's recommended size for custom tab bar icons.
-  static let defaultPointSize: CGFloat = 25
-
-  /// The asset scaled to fit a `pointSize` square, or nil (with a log) if it
-  /// can't be found or decoded.
-  static func image(named name: String, pointSize: CGFloat, tinted: Bool) -> UIImage? {
-    guard let source = load(name) else {
-      NSLog("liquid_glass_ios_widgets: tab icon asset '%@' not found or not a supported image", name)
-      return nil
-    }
-    let fit = min(pointSize / source.size.width, pointSize / source.size.height)
-    let size = CGSize(width: source.size.width * fit, height: source.size.height * fit)
-    let format = UIGraphicsImageRendererFormat.preferred()
-    format.opaque = false
-    let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
-      source.draw(in: CGRect(origin: .zero, size: size))
-    }
-    return image.withRenderingMode(tinted ? .alwaysTemplate : .alwaysOriginal)
-  }
-
-  /// Picks the best resolution variant (`3.0x/`, `2.0x/`, then the file
-  /// itself), the way Flutter does.
-  private static func load(_ name: String) -> UIImage? {
-    let url = URL(fileURLWithPath: name)
-    let directory = url.deletingLastPathComponent().relativePath
-    let file = url.lastPathComponent
-    let screenScale = Int(UIScreen.main.scale.rounded())
-    var candidates: [(String, CGFloat)] = []
-    for scale in stride(from: max(screenScale, 1), through: 2, by: -1) {
-      let variant = directory == "." ? "\(scale).0x/\(file)" : "\(directory)/\(scale).0x/\(file)"
-      candidates.append((variant, CGFloat(scale)))
-    }
-    candidates.append((name, 1))
-    for (asset, scale) in candidates {
-      let key = FlutterDartProject.lookupKey(forAsset: asset)
-      guard let path = Bundle.main.path(forResource: key, ofType: nil),
-            let data = FileManager.default.contents(atPath: path),
-            let image = UIImage(data: data, scale: scale)
-      else { continue }
-      return image
-    }
-    return nil
   }
 }
 

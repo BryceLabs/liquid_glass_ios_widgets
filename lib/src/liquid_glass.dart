@@ -1,8 +1,9 @@
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
+import 'asset_icon.dart';
 import 'native_glass_view.dart';
 
 /// Plugin-level utilities.
@@ -32,6 +33,27 @@ abstract final class LiquidGlass {
     if (!isNativeGlassPlatform) return false;
     return await _channel.invokeMethod<bool>('isLiquidGlassSupported') ?? false;
   }
+
+  /// Loads SVG icons ahead of time, so the first widget that uses them shows
+  /// up without waiting for them (usually a few milliseconds).
+  ///
+  /// Icons are rendered for one size, so [size] must be the size they're shown
+  /// at: the widget's `iconSize`, or by default 25 for [LiquidGlassTabBar],
+  /// 16, 20 or 22 for [LiquidGlassButton] (small, regular and large) and 18
+  /// for [LiquidGlassSegmentedControl].
+  ///
+  /// Optional: once loaded, icons stay in memory anyway. Assets that aren't
+  /// SVG are ignored.
+  static Future<void> precacheSvgIcons(
+    BuildContext context,
+    Iterable<String> assets, {
+    double size = 25,
+  }) => SvgIconCache.load(
+    assets,
+    size: size,
+    pixelRatio: View.of(context).devicePixelRatio,
+    bundle: DefaultAssetBundle.of(context),
+  );
 
   static bool _detectSupport() {
     if (!isNativeGlassPlatform) return false;

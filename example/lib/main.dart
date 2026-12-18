@@ -55,6 +55,12 @@ class _GalleryPageState extends State<GalleryPage> {
                     style: TextStyle(color: Colors.white, fontSize: 18),
                   ),
                 ),
+                Center(
+                  child: Text(
+                    'Starred tab uses SVG icons',
+                    style: TextStyle(color: Colors.white, fontSize: 18),
+                  ),
+                ),
               ],
             ),
           ),
@@ -84,6 +90,11 @@ class _GalleryPageState extends State<GalleryPage> {
                   assetImage: 'assets/icons/heart.png',
                   selectedAssetImage: 'assets/icons/heart_fill.png',
                   selectedEffect: LiquidGlassTabIconEffect.scale,
+                ),
+                LiquidGlassTabItem(
+                  label: 'Starred',
+                  assetImage: 'assets/icons/star.svg',
+                  selectedAssetImage: 'assets/icons/star_fill.svg',
                 ),
               ],
             ),
@@ -193,6 +204,51 @@ class _ControlsTabState extends State<_ControlsTab> {
                 onPressed: () => setState(() => _taps++),
               ),
               const LiquidGlassButton(label: 'Disabled', onPressed: null),
+            ],
+          ),
+        ),
+        _Section(
+          title: 'SVG icons',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  LiquidGlassButton(
+                    label: 'Boost',
+                    assetImage: 'assets/icons/bolt.svg',
+                    onPressed: () => setState(() => _taps++),
+                  ),
+                  LiquidGlassButton.icon(
+                    assetImage: 'assets/icons/star_fill.svg',
+                    style: LiquidGlassButtonStyle.prominent,
+                    tint: Colors.orange,
+                    onPressed: () => setState(() => _taps++),
+                  ),
+                  LiquidGlassButton.icon(
+                    assetImage: 'assets/icons/palette.svg',
+                    tintAssetImage: false,
+                    iconSize: 26,
+                    onPressed: () => setState(() => _taps++),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              LiquidGlassSegmentedControl(
+                selectedIndex: _segment,
+                onChanged: (index) => setState(() => _segment = index),
+                segments: const [
+                  LiquidGlassSegment(assetImage: 'assets/icons/list.svg'),
+                  LiquidGlassSegment(assetImage: 'assets/icons/grid.svg'),
+                  LiquidGlassSegment(
+                    assetImage: 'assets/icons/palette.svg',
+                    tintAssetImage: false,
+                  ),
+                ],
+              ),
             ],
           ),
         ),

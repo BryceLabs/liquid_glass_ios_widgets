@@ -1,3 +1,16 @@
+## 0.7.0
+
+- SVG icons: `LiquidGlassTabItem.assetImage` and `selectedAssetImage` accept
+  `.svg` files. They're rendered with `flutter_svg` at the exact size they're
+  shown at.
+- `LiquidGlassButton`, `LiquidGlassButton.icon` and `LiquidGlassSegment` can
+  use Flutter assets as icons too (SVG, PNG, JPEG, HEIC, WebP): `assetImage`
+  and `tintAssetImage`. The non-iOS fallbacks show them as well.
+- Add `LiquidGlass.precacheSvgIcons` to load SVG icons ahead of time.
+- `LiquidGlassButton.icon` no longer requires `systemImage`; give it a
+  `systemImage` or an `assetImage`.
+- New dependency: `flutter_svg`.
+
 ## 0.6.1
 
 - Fixed `LiquidGlassContainer` with `onTap` not showing the native press
