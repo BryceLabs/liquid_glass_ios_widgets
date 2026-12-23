@@ -114,8 +114,10 @@ final class MacGlassSearch: MacGlassField, NSSearchFieldDelegate {
 
   override init(frame: NSRect) {
     super.init(frame: frame)
-    field.isBezeled = false
-    field.isBordered = false
+    // AppKit's borderless editor spans the entire search field, covering
+    // the magnifier and intercepting clicks on Clear. Keep its native bezel
+    // geometry and let the glass supply the background and focus border.
+    field.controlSize = .large
     field.drawsBackground = false
     field.focusRingType = .none
     field.sendsSearchStringImmediately = true
@@ -149,10 +151,7 @@ final class MacGlassSearch: MacGlassField, NSSearchFieldDelegate {
 
   override func layout() {
     super.layout()
-    let height = field.intrinsicContentSize.height
-    field.frame = NSRect(
-      x: 9, y: (bounds.height - height) / 2, width: max(0, bounds.width - 18), height: height
-    )
+    field.frame = bounds
   }
 
   override func setEditingValue(_ value: Options) {

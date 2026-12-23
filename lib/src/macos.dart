@@ -212,6 +212,11 @@ class _Control extends StatefulWidget {
   final VoidCallback? onEscape;
   final Map<String, VoidCallback> commandKeys;
 
+  // AppKit can retain the previous bezel color on mounted search fields and
+  // buttons. Refresh just those views, keeping the Flutter focus and query.
+  // The multiline editor stays attached for selection, IME and undo.
+  Key? get bezelKey => kind == 'editor' ? null : ValueKey(config['dark']);
+
   @override
   State<_Control> createState() => _ControlState();
 }
@@ -243,6 +248,7 @@ class _ControlState extends State<_Control> {
   @override
   void didUpdateWidget(_Control oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.bezelKey != widget.bezelKey) _disconnect();
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller?.removeListener(_controllerChanged);
       widget.controller?.addListener(_controllerChanged);
@@ -323,10 +329,15 @@ class _ControlState extends State<_Control> {
     }
   }
 
+  void _disconnect() {
+    _channel?.setMethodCallHandler(null);
+    _channel = null;
+  }
+
   @override
   void dispose() {
     widget.controller?.removeListener(_controllerChanged);
-    _channel?.setMethodCallHandler(null);
+    _disconnect();
     _localFocus.dispose();
     super.dispose();
   }
@@ -346,6 +357,7 @@ class _ControlState extends State<_Control> {
         includeSemantics: false,
         child: ExcludeFocus(
           child: AppKitView(
+            key: widget.bezelKey,
             viewType: '$_prefix/macos/${widget.kind}',
             creationParamsCodec: const StandardMessageCodec(),
             creationParams: {
