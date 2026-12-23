@@ -1,12 +1,12 @@
 name: liquid_glass_ios_widgets
-description: "Native iOS 26 Liquid Glass components (buttons, switch, slider, segmented control, glass container, tab bar) as Flutter widgets via platform views."
+description: "Native iOS and macOS Liquid Glass controls for Flutter using UIKit, SwiftUI and AppKit platform views."
 version: 0.7.0
-repository: https://github.com/xusanFlutter/liquid_glass_ios_widgets
+repository: https://github.com/BryceLabs/liquid_glass_ios_widgets
 issue_tracker: https://github.com/xusanFlutter/liquid_glass_ios_widgets/issues
 topics:
   - ios
   - liquid-glass
-  - widget
+  - macos
   - cupertino
   - platform-views
 
@@ -30,3 +30,5 @@ flutter:
     platforms:
       ios:
         pluginClass: LiquidGlassIosWidgetsPlugin
+      macos:
+        pluginClass: LiquidGlassMacosWidgetsPlugin

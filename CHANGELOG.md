@@ -1,3 +1,9 @@
+## Unreleased
+
+- Add macOS AppKit glass buttons, a self-sizing editor, search fields and
+  decorative material through Swift Package Manager and CocoaPods.
+- Keep appearance, actions, shortcuts and text state configurable from Dart.
+
 ## 0.7.0
 
 - SVG icons: `LiquidGlassTabItem.assetImage` and `selectedAssetImage` accept

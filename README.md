@@ -1,6 +1,46 @@
 # liquid_glass_ios_widgets
 
-Native iOS 26 **Liquid Glass** components as Flutter widgets.
+Native iOS and macOS **Liquid Glass** components for Flutter.
+
+This BryceLabs fork adds AppKit controls alongside the existing iOS widgets.
+
+## macOS
+
+Build with Xcode 26 or later and a deployment target of macOS 12 or later.
+Call `await MacLiquidGlass.isSupported()` after initializing Flutter bindings.
+It returns true on macOS 26 or later when this plugin is registered.
+Only mount the Mac widgets on macOS. On older Macs, the material uses
+an in-window visual effect and the buttons use standard AppKit styling.
+
+| Widget | AppKit implementation |
+| --- | --- |
+| `MacLiquidGlassButton` | `NSButton` with a glass bezel, SF Symbol and optional title |
+| `MacLiquidGlassField` | Plain `NSTextView` in an `NSGlassEffectView`, with optional inset action |
+| `MacLiquidGlassField(search: true)` | `NSSearchField` with a native clear button |
+| `MacLiquidGlassMaterial` | Decorative material that leaves hit testing to Flutter |
+
+Pass a bounded width to fields and labeled buttons. Use the app's brightness
+for `dark`. The controller and focus node belong to the calling widget.
+
+```dart
+MacLiquidGlassField(
+  controller: controller,
+  focusNode: focusNode,
+  dark: dark,
+  placeholder: 'Message',
+  maxLines: 7,
+  actionLabel: canSubmit ? 'Send' : null,
+  onSubmitted: submit,
+  commandKeys: {'f': openFind},
+)
+```
+
+With `onSubmitted` set, Return submits and Shift-Return inserts a newline.
+The editor reports its wrapped height and scrolls at `maxLines`. A null
+`actionLabel` hides the button. Update `solidColor` and `borderColor` to
+keep editing with an opaque field when accessibility preferences change.
+
+## iOS
 
 Each widget is backed by a real SwiftUI / UIKit view through a platform view
 (`UiKitView`). You get the system look and behavior: refraction, the
@@ -15,9 +55,7 @@ glass thumb on sliders and switches, the press shimmer, and the floating tab bar
 | `LiquidGlassContainer` | UIKit `UIGlassEffect`, with a Flutter child on top |
 | `LiquidGlassTabBar` | `UITabBar` |
 
-## Requirements
-
-- iOS only. The plugin registers only the iOS platform.
+## iOS requirements
 - **Flutter 3.44+** (Dart 3.12+).
 - Building requires **Xcode 26+** (iOS 26 SDK).
 - The iOS deployment target must be **15.0** or higher.
@@ -39,7 +77,7 @@ version to 15.0:
   platform :ios, '15.0'
   ```
 
-## Usage
+## iOS usage
 
 ```dart
 import 'package:liquid_glass_ios_widgets/liquid_glass_ios_widgets.dart';
@@ -181,7 +219,7 @@ LiquidGlassAdaptive(
 `await LiquidGlass.isSupported()` asks the native side for the same
 answer.
 
-## How it works
+## How the iOS controls work
 
 ```
 Flutter widget ──creationParams──▶ UiKitView ──▶ FlutterPlatformViewFactory
@@ -200,14 +238,14 @@ Flutter widget ──creationParams──▶ UiKitView ──▶ FlutterPlatform
 - Controls are **controlled**: rebuild with the new value in `onChanged`. If
   you don't, the native control snaps back to the value you passed.
 
-## Dark mode
+## iOS dark mode
 
 Native views follow the **Flutter theme's** brightness
 (`CupertinoTheme.brightnessOf(context)`, which inside a `MaterialApp` comes
 from the Material theme), not the iOS system appearance. So an in-app
 light/dark switch (`ThemeMode`) applies to the native components too.
 
-## Limitations
+## iOS limitations
 
 - **Light theme on a dark system.** As of iOS 26, the Liquid Glass material
   follows the device's system appearance and can't be lightened per view, so
