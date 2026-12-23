@@ -44,6 +44,16 @@ class MacGlassField: MacGlassControl {
     layer?.borderColor = (focused ? focusColor : borderColor)?.cgColor
   }
 
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    guard let target = super.hitTest(point) else { return nil }
+    // The glass insets are part of the field. Keep native hits on the
+    // editor, scroll view and inset action (including its tracking area).
+    if target === content || target === glass || target === glass.material || target === self {
+      return focusTarget
+    }
+    return target
+  }
+
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
     if ownsFocus,
        event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command,
