@@ -1,7 +1,7 @@
 import AppKit
 
 class MacGlassField: MacGlassControl {
-  let glass = MacGlassMaterial(content: NSView())
+  private(set) var glass = MacGlassMaterial(content: NSView())
   var content: NSView { glass.content }
   private var focusColor = NSColor.keyboardFocusIndicatorColor
   private var borderColor: NSColor?
@@ -20,8 +20,25 @@ class MacGlassField: MacGlassControl {
   required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
 
   override func configure(_ options: Options) {
+    let oldAppearance = appearance?.name
     super.configure(options)
-    glass.configure(options)
+    // A mounted NSGlassEffectView can retain its dark backdrop after a
+    // switch to Aqua. Refresh the material while reusing the content,
+    // including the text view, its selection and its undo manager.
+    if #available(macOS 26.0, *), let oldAppearance, oldAppearance != appearance?.name,
+       window != nil, let effect = glass.material as? NSGlassEffectView {
+      let restoreFocus = ownsFocus
+      let fieldContent = content
+      effect.contentView = nil
+      let replacement = MacGlassMaterial(options, content: fieldContent)
+      replacement.frame = bounds
+      replacement.autoresizingMask = glass.autoresizingMask
+      replaceSubview(glass, with: replacement)
+      glass = replacement
+      if restoreFocus { setFocused(true) }
+    } else {
+      glass.configure(options)
+    }
     focusColor = options.color("focusColor") ?? .keyboardFocusIndicatorColor
     borderColor = options.color("borderColor")
     commandKeys = options["commandKeys"] as? [String] ?? []
